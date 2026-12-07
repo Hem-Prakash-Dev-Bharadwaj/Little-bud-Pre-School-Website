@@ -2,16 +2,16 @@
   command = "npm run build"
   publish = "dist"
 
-# Replace YOUR-RENDER-APP with your actual Render service URL after deploying backend on Render
+# Proxies API & uploaded gallery photos to your live Render server
 [[redirects]]
   from = "/api/*"
-  to = "https://YOUR-RENDER-APP.onrender.com/api/:splat"
+  to = "https://little-bud-pre-school-website-1.onrender.com/api/:splat"
   status = 200
   force = true
 
 [[redirects]]
   from = "/images/uploads/*"
-  to = "https://YOUR-RENDER-APP.onrender.com/images/uploads/:splat"
+  to = "https://little-bud-pre-school-website-1.onrender.com/images/uploads/:splat"
   status = 200
   force = true
 
