@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500">
+  <defs>
+    <linearGradient id="fest" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FF6F00"/>
+      <stop offset="50%" stop-color="#E91E63"/>
+      <stop offset="100%" stop-color="#7B1FA2"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="500" fill="url(#fest)"/>
+  <!-- Marigold Garlands -->
+  <path d="M0,20 Q100,90 200,20 Q300,90 400,20 Q500,90 600,20 Q700,90 800,20" fill="none" stroke="#FFD54F" stroke-width="14" stroke-dasharray="6,10"/>
+  <!-- Glowing Diyas -->
+  <g transform="translate(130,360)">
+    <path d="M0,30 Q40,65 80,30 Z" fill="#FFB300"/>
+    <ellipse cx="40" cy="16" rx="10" ry="18" fill="#FFF176"/>
+  </g>
+  <g transform="translate(360,360)">
+    <path d="M0,30 Q40,65 80,30 Z" fill="#FFB300"/>
+    <ellipse cx="40" cy="16" rx="10" ry="18" fill="#FFF176"/>
+  </g>
+  <g transform="translate(590,360)">
+    <path d="M0,30 Q40,65 80,30 Z" fill="#FFB300"/>
+    <ellipse cx="40" cy="16" rx="10" ry="18" fill="#FFF176"/>
+  </g>
+  <!-- Banner -->
+  <rect x="135" y="135" width="530" height="130" rx="24" fill="#FFFFFF" opacity="0.96"/>
+  <text x="400" y="182" font-family="Arial, sans-serif" font-size="28" font-weight="bold" fill="#E91E63" text-anchor="middle">Little Bud Pre-School</text>
+  <text x="400" y="218" font-family="Arial, sans-serif" font-size="23" font-weight="bold" fill="#1A237E" text-anchor="middle">FESTIVAL &amp; DAY CELEBRATIONS</text>
+  <text x="400" y="246" font-family="Arial, sans-serif" font-size="14" font-weight="bold" fill="#F57C00" text-anchor="middle">Navratri • Diwali • Janmashtami • Independence Day</text>
+</svg>

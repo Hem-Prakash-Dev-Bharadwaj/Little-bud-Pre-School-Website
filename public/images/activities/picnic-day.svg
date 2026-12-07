@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500">
+  <rect width="800" height="500" fill="#E8F5E9"/>
+  <rect width="800" height="280" fill="#81D4FA"/>
+  <circle cx="120" cy="85" r="40" fill="#FFD54F"/>
+  <!-- Hills & Trees -->
+  <path d="M0,280 Q220,190 440,280 T800,260 L800,500 L0,500 Z" fill="#66BB6A"/>
+  <rect x="95" y="180" width="22" height="110" fill="#6D4C41"/>
+  <circle cx="106" cy="165" r="55" fill="#2E7D32"/>
+  <rect x="675" y="190" width="22" height="100" fill="#6D4C41"/>
+  <circle cx="686" cy="175" r="50" fill="#388E3C"/>
+  <!-- Picnic Mat -->
+  <polygon points="210,360 590,360 650,455 150,455" fill="#FF7043"/>
+  <polygon points="230,375 570,375 615,440 185,440" fill="#FFF3E0"/>
+  <!-- School Bus Icon -->
+  <rect x="520" y="245" width="120" height="58" rx="12" fill="#FFB300"/>
+  <rect x="535" y="257" width="32" height="22" rx="4" fill="#E1F5FE"/>
+  <rect x="575" y="257" width="32" height="22" rx="4" fill="#E1F5FE"/>
+  <circle cx="548" cy="305" r="13" fill="#1A237E"/>
+  <circle cx="614" cy="305" r="13" fill="#1A237E"/>
+  <!-- Banner -->
+  <rect x="145" y="85" width="510" height="120" rx="24" fill="#FFFFFF" opacity="0.96"/>
+  <text x="400" y="130" font-family="Arial, sans-serif" font-size="28" font-weight="bold" fill="#E91E63" text-anchor="middle">Little Bud Pre-School</text>
+  <text x="400" y="165" font-family="Arial, sans-serif" font-size="24" font-weight="bold" fill="#1A237E" text-anchor="middle">EDUCATIONAL PICNIC &amp; FIELD TRIPS</text>
+  <text x="400" y="191" font-family="Arial, sans-serif" font-size="14" font-weight="bold" fill="#F57C00" text-anchor="middle">Nature Walk • Garden Games • Safe Supervised Trips</text>
+</svg>

@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#29B6F6"/>
+      <stop offset="100%" stop-color="#B3E5FC"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="310" fill="url(#sky)"/>
+  <circle cx="690" cy="80" r="42" fill="#FFD54F"/>
+  <!-- Green Field -->
+  <rect x="0" y="290" width="800" height="210" fill="#43A047"/>
+  <!-- Running Track Lanes -->
+  <rect x="0" y="340" width="800" height="90" fill="#E65100" opacity="0.85"/>
+  <line x1="0" y1="370" x2="800" y2="370" stroke="#FFFFFF" stroke-width="3" stroke-dasharray="18,12"/>
+  <line x1="0" y1="400" x2="800" y2="400" stroke="#FFFFFF" stroke-width="3" stroke-dasharray="18,12"/>
+  <!-- Trophy & Medals -->
+  <g transform="translate(345,250)">
+    <path d="M25,10 L85,10 L75,65 Q55,85 35,65 Z" fill="#FFB300"/>
+    <rect x="48" y="70" width="14" height="24" fill="#FFA000"/>
+    <rect x="30" y="94" width="50" height="12" rx="4" fill="#1A237E"/>
+  </g>
+  <!-- Balloons -->
+  <circle cx="110" cy="140" r="26" fill="#E91E63"/>
+  <circle cx="150" cy="115" r="24" fill="#FFB300"/>
+  <circle cx="650" cy="160" r="25" fill="#7B1FA2"/>
+  <!-- Banner -->
+  <rect x="145" y="90" width="510" height="120" rx="24" fill="#FFFFFF" opacity="0.96"/>
+  <text x="400" y="135" font-family="Arial, sans-serif" font-size="28" font-weight="bold" fill="#E91E63" text-anchor="middle">Little Bud Pre-School</text>
+  <text x="400" y="170" font-family="Arial, sans-serif" font-size="24" font-weight="bold" fill="#1A237E" text-anchor="middle">SPORTS DAY &amp; FUN RACES</text>
+  <text x="400" y="196" font-family="Arial, sans-serif" font-size="14" font-weight="bold" fill="#2E7D32" text-anchor="middle">Lemon Spoon • Sack Race • Frog Jump • Medals</text>
+</svg>
