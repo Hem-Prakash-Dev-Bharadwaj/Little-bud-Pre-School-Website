@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: little-bud-preschool-api
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: node server/index.js
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: ADMIN_PASSWORD
+        value: Hemprakash@123

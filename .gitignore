@@ -1,0 +1,7 @@
+node_modules/
+dist/
+littlebud.db
+public/images/uploads/*
+!public/images/uploads/.gitkeep
+.env
+.DS_Store
