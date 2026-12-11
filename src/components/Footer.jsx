@@ -8,9 +8,9 @@ export default function Footer({ setActiveTab, branches = [] }) {
         <div className="md:col-span-4 space-y-4">
           <div className="flex items-center gap-3">
             <img
-              src="/images/logo-tree.jpg"
+              src="/images/logo-tree.png"
               alt="Little Bud Logo"
-              className="w-12 h-12 rounded-xl object-cover border-2 border-[#FFB300]"
+              className="w-12 h-12 rounded-xl object-contain bg-[#FFFBF2] p-1 border-2 border-[#FFB300]"
             />
             <div>
               <div className="font-display text-2xl font-bold">
@@ -27,8 +27,9 @@ export default function Footer({ setActiveTab, branches = [] }) {
               <Award className="w-4 h-4 shrink-0" />
               <span>Affiliation No: GJ/AHM/U/2025/0462</span>
             </div>
-            <div className="text-xs font-semibold text-white/85">
-              Run by <strong>Devendu-Narayan Trust</strong> (Reg. No. <span className="text-[#FFD54F]">E/24227/Ahmedabad</span>)
+            <div className="text-xs font-semibold text-white/85 leading-snug">
+              <div>Managed by <strong>Devendu-Narayan Trust</strong></div>
+              <div className="text-[#FFD54F]">(Reg. No. E/24227/Ahmedabad)</div>
             </div>
           </div>
         </div>

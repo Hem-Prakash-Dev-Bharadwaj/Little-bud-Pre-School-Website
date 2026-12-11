@@ -153,9 +153,9 @@ export default function HomeSection({ setActiveTab, siteInfo }) {
             <div className="bg-white rounded-3xl p-5 shadow-2xl border-4 border-white relative animate-float-slow">
               <div className="rounded-2xl overflow-hidden bg-[#FFFBF2] border border-amber-100 p-4 flex flex-col items-center text-center">
                 <img
-                  src="/images/logo-tree.jpg"
+                  src="/images/logo-tree.png"
                   alt="Little Bud Colorful Tree Logo"
-                  className="w-52 h-52 object-cover rounded-2xl shadow-md mb-4"
+                  className="w-52 h-52 object-contain rounded-2xl mb-4"
                 />
                 <img
                   src="/images/brand-banner.jpg"

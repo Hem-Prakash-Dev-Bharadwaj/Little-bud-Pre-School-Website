@@ -61,9 +61,9 @@ export default function Navbar({ activeTab, setActiveTab, siteInfo }) {
         >
           <div className="w-13 h-13 sm:w-15 sm:h-15 rounded-2xl overflow-hidden border-2 border-[#FFB300] shadow-md bg-[#FFFBF2] p-0.5 group-hover:scale-105 transition-transform">
             <img
-              src="/images/logo-tree.jpg"
+              src="/images/logo-tree.png"
               alt="Little Bud Pre-School Logo"
-              className="w-full h-full object-cover rounded-xl"
+              className="w-full h-full object-contain rounded-xl"
             />
           </div>
           <div>

@@ -13,16 +13,8 @@ import {
   User,
   Phone,
   BookOpen,
-  RefreshCw,
-  Sparkles
+  RefreshCw
 } from 'lucide-react';
-
-const DEMO_IDS = [
-  { id: 'LBPS-2025-001', label: 'Aarav Patel (Nursery)' },
-  { id: 'LBPS-2025-002', label: 'Diya Sharma (Jr. KG)' },
-  { id: 'LBPS-2025-003', label: 'Vivaan Desai (Play Group)' },
-  { id: 'LBPS-2025-004', label: 'Ananya Joshi (Sr. KG)' }
-];
 
 export default function StudentPortal() {
   const [uniqueId, setUniqueId] = useState('');
@@ -137,28 +129,8 @@ export default function StudentPortal() {
               </button>
             </form>
 
-            {/* Quick Demo Student IDs */}
-            <div className="pt-4 border-t border-slate-100">
-              <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#E91E63] mb-2.5">
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>Quick Demo Student IDs (Click to Preview):</span>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {DEMO_IDS.map((d) => (
-                  <button
-                    key={d.id}
-                    type="button"
-                    onClick={() => {
-                      setUniqueId(d.id);
-                      loginWithId(d.id, '');
-                    }}
-                    className="text-left px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-xs font-bold text-[#1A237E] transition-colors cursor-pointer"
-                  >
-                    <div className="text-[#E91E63]">{d.id}</div>
-                    <div className="text-slate-600 font-semibold">{d.label}</div>
-                  </button>
-                ))}
-              </div>
+            <div className="pt-4 border-t border-slate-100 text-xs font-semibold text-slate-500">
+              Please enter the <strong>Unique Student ID</strong> provided by your Little Bud Pre-School branch to view your child&apos;s live marks, attendance, and fee status.
             </div>
           </div>
         </div>

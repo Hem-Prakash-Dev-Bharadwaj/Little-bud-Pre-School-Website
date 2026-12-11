@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1A237E"/>
+      <stop offset="55%" stop-color="#7B1FA2"/>
+      <stop offset="100%" stop-color="#E91E63"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="500" fill="url(#bg)"/>
+  <!-- Stage Curtains -->
+  <path d="M0,0 Q90,140 0,320 L0,0 Z" fill="#C2185B" opacity="0.85"/>
+  <path d="M800,0 Q710,140 800,320 L800,0 Z" fill="#C2185B" opacity="0.85"/>
+  <path d="M0,0 Q200,55 400,25 Q600,55 800,0 L800,45 Q600,85 400,55 Q200,85 0,45 Z" fill="#FFB300"/>
+  <!-- Spotlights -->
+  <polygon points="220,30 100,430 340,430" fill="#FFD54F" opacity="0.14"/>
+  <polygon points="580,30 460,430 700,430" fill="#FFD54F" opacity="0.14"/>
+  <!-- Stars & Confetti -->
+  <circle cx="150" cy="110" r="8" fill="#FFD54F"/>
+  <circle cx="660" cy="120" r="10" fill="#4FC3F7"/>
+  <circle cx="290" cy="85" r="6" fill="#A5D6A7"/>
+  <circle cx="520" cy="90" r="7" fill="#FF80AB"/>
+  <!-- Stage Floor -->
+  <rect x="0" y="390" width="800" height="110" fill="#283593"/>
+  <rect x="0" y="390" width="800" height="8" fill="#FFB300"/>
+  <!-- Happy Kids Silhouettes Dancing on Stage -->
+  <g transform="translate(210,275)">
+    <circle cx="40" cy="25" r="24" fill="#FFE0B2"/>
+    <path d="M12,115 Q40,55 68,115 Z" fill="#FF4081"/>
+    <circle cx="150" cy="20" r="24" fill="#FFE0B2"/>
+    <path d="M122,115 Q150,50 178,115 Z" fill="#00B0FF"/>
+    <circle cx="260" cy="25" r="24" fill="#FFE0B2"/>
+    <path d="M232,115 Q260,55 288,115 Z" fill="#FFB300"/>
+    <circle cx="370" cy="22" r="24" fill="#FFE0B2"/>
+    <path d="M342,115 Q370,52 398,115 Z" fill="#66BB6A"/>
+  </g>
+  <!-- Branded Banner -->
+  <rect x="145" y="105" width="510" height="125" rx="24" fill="#FFFFFF" opacity="0.96"/>
+  <text x="400" y="152" font-family="Arial, sans-serif" font-size="28" font-weight="bold" fill="#E91E63" text-anchor="middle">Little Bud Pre-School</text>
+  <text x="400" y="188" font-family="Arial, sans-serif" font-size="24" font-weight="bold" fill="#1A237E" text-anchor="middle">ANNUAL FUNCTION &amp; STAGE FEST</text>
+  <text x="400" y="214" font-family="Arial, sans-serif" font-size="14" font-weight="bold" fill="#F57C00" text-anchor="middle">Dance • Fancy Dress • Rhymes • Prize Distribution</text>
+</svg>

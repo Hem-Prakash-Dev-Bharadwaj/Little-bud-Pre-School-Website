@@ -9,12 +9,19 @@
     "build": "vite build",
     "start": "node server/index.js"
   },
-  "keywords": ["preschool", "little-bud", "ahmedabad", "student-portal", "admin"],
+  "keywords": [
+    "preschool",
+    "little-bud",
+    "ahmedabad",
+    "student-portal",
+    "admin"
+  ],
   "author": "Little Bud Pre-School",
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
     "cors": "^2.8.5",
+    "exceljs": "^4.4.0",
     "express": "^5.1.0",
     "lucide-react": "^0.511.0",
     "react": "^19.1.0",

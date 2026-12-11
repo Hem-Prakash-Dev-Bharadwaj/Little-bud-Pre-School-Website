@@ -1,7 +1,9 @@
 const path = require('node:path');
+const fs = require('node:fs');
 const { DatabaseSync } = require('node:sqlite');
 
-const dbPath = path.join(__dirname, '..', 'littlebud.db');
+const dbPath = process.env.DB_PATH || path.join(__dirname, '..', 'littlebud.db');
+fs.mkdirSync(path.dirname(dbPath), { recursive: true });
 const db = new DatabaseSync(dbPath);
 
 db.exec(`
@@ -50,6 +52,7 @@ db.exec(`
     attendance_pct REAL NOT NULL DEFAULT 95,
     total_fee REAL NOT NULL DEFAULT 25000,
     paid_fee REAL NOT NULL DEFAULT 0,
+    fee_discount REAL NOT NULL DEFAULT 0,
     teacher_remarks TEXT NOT NULL DEFAULT '',
     admin_notes TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
@@ -144,7 +147,8 @@ for (const sql of [
   "ALTER TABLE fee_payments ADD COLUMN recorded_by TEXT NOT NULL DEFAULT 'Trustee'",
   "ALTER TABLE fee_payments ADD COLUMN approval_status TEXT NOT NULL DEFAULT 'Approved'",
   "ALTER TABLE fee_payments ADD COLUMN approved_by TEXT NOT NULL DEFAULT ''",
-  "ALTER TABLE leadership ADD COLUMN photo_url TEXT NOT NULL DEFAULT ''"
+  "ALTER TABLE leadership ADD COLUMN photo_url TEXT NOT NULL DEFAULT ''",
+  "ALTER TABLE students ADD COLUMN fee_discount REAL NOT NULL DEFAULT 0"
 ]) {
   try {
     db.exec(sql);
@@ -220,89 +224,7 @@ function seedIfEmpty() {
     for (const l of leaders) insertLeader.run(...l);
   }
 
-  const studentCount = db.prepare('SELECT COUNT(*) AS count FROM students').get().count;
-  if (studentCount === 0) {
-    const insertStudent = db.prepare(`
-      INSERT INTO students (
-        unique_id, name, dob, gender, class_name, branch_name, roll_no,
-        parent_name, parent_phone, parent_email, address, blood_group,
-        attendance_pct, total_fee, paid_fee, teacher_remarks, admin_notes
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `);
-
-    const s1 = insertStudent.run(
-      'LBPS-2025-001', 'Aarav Patel', '2021-05-14', 'Male', 'Nursery', 'Naroda', 'N-101',
-      'Kiranbhai Patel', '+91 98790 11223', 'kiran.patel@example.com', 'B-24 Shantiniketan Society, Naroda', 'B+',
-      96.5, 24000, 18000, 'Aarav is very cheerful, loves singing rhymes and participates actively in group games!',
-      'Internal Admin Note: Second installment due next month; parent requested UPI link.'
-    ).lastInsertRowid;
-
-    const s2 = insertStudent.run(
-      'LBPS-2025-002', 'Diya Sharma', '2020-08-22', 'Female', 'Junior KG', 'Nikol', 'JK-204',
-      'Rohan Sharma', '+91 98790 44556', 'rohan.sharma@example.com', 'A-12 Suryam Residency, Nikol', 'O+',
-      98.0, 26000, 26000, 'Diya shows wonderful creativity in drawing and recognizes phonics sounds effortlessly.',
-      'Internal Admin Note: Full annual fee cleared via cheque.'
-    ).lastInsertRowid;
-
-    const s3 = insertStudent.run(
-      'LBPS-2025-003', 'Vivaan Desai', '2022-01-10', 'Male', 'Play Group', 'Motera', 'PG-015',
-      'Nikhil Desai', '+91 98790 77889', 'nikhil.desai@example.com', '402, Skyview Flats, Motera', 'A+',
-      92.0, 22000, 11000, 'Vivaan enjoys building blocks and color sorting. Settled well with classmates!',
-      'Internal Admin Note: 50% scholarship discount not applicable; 2nd term pending.'
-    ).lastInsertRowid;
-
-    const s4 = insertStudent.run(
-      'LBPS-2025-004', 'Ananya Joshi', '2019-11-03', 'Female', 'Senior KG', 'New Naroda', 'SK-308',
-      'Prashant Joshi', '+91 98790 99001', 'prashant.joshi@example.com', '18, Gokul Park, New Naroda', 'AB+',
-      99.0, 28000, 20000, 'Ananya is ready for Grade 1! Excellent reading fluency, addition skills, and stage confidence.',
-      'Internal Admin Note: Transport fee included; remaining Rs 8000 due before annual day.'
-    ).lastInsertRowid;
-
-    const insertMark = db.prepare(
-      'INSERT INTO marks (student_id, term, subject, max_marks, obtained_marks, grade, remarks) VALUES (?, ?, ?, ?, ?, ?, ?)'
-    );
-
-    const sampleMarks = [
-      [s1, 'Term 1', 'Rhymes & Storytelling', 100, 94, 'A+', 'Expressive recitation'],
-      [s1, 'Term 1', 'Numbers & Logic', 100, 88, 'A', 'Counts 1 to 30 confidently'],
-      [s1, 'Term 1', 'Art & Craft', 100, 96, 'A+', 'Loves finger painting'],
-      [s1, 'Term 1', 'Motor Skills & Play', 100, 91, 'A+', 'Very active in outdoor games'],
-      [s1, 'Term 1', 'Social & Good Habits', 100, 90, 'A+', 'Polite and shares toys'],
-
-      [s2, 'Term 1', 'English Phonics', 100, 95, 'A+', 'Reads 3-letter words easily'],
-      [s2, 'Term 1', 'Numbers & Shapes', 100, 92, 'A+', 'Quick mental recognition'],
-      [s2, 'Term 1', 'Art & Craft', 100, 98, 'A+', 'Neat coloring & origami'],
-      [s2, 'Term 1', 'General Awareness', 100, 90, 'A+', 'Knows seasons and helpers'],
-
-      [s3, 'Term 1', 'Sensory & Color Play', 100, 90, 'A+', 'Identifies primary colors'],
-      [s3, 'Term 1', 'Action Rhymes', 100, 86, 'A', 'Enjoys music & dance'],
-      [s3, 'Term 1', 'Fine Motor Skills', 100, 88, 'A', 'Good clay modeling'],
-
-      [s4, 'Term 1', 'English Reading & Writing', 100, 97, 'A+', 'Fluent short sentences'],
-      [s4, 'Term 1', 'Mathematics', 100, 95, 'A+', 'Addition & subtraction ready'],
-      [s4, 'Term 1', 'EVS & General Knowledge', 100, 96, 'A+', 'Curious learner'],
-      [s4, 'Term 1', 'Art, Dance & Confidence', 100, 98, 'A+', 'Stage performer']
-    ];
-    for (const m of sampleMarks) insertMark.run(...m);
-
-    const insertPayment = db.prepare(
-      'INSERT INTO fee_payments (student_id, amount, payment_date, payment_mode, receipt_no, remarks) VALUES (?, ?, ?, ?, ?, ?)'
-    );
-    insertPayment.run(s1, 12000, '2025-06-10', 'UPI', 'REC-2025-101', 'Admission + Term 1 Fee');
-    insertPayment.run(s1, 6000, '2025-09-15', 'Cash', 'REC-2025-145', 'Term 2 Partial Fee');
-    insertPayment.run(s2, 26000, '2025-06-05', 'Cheque', 'REC-2025-088', 'Full Annual Fee');
-    insertPayment.run(s3, 11000, '2025-06-18', 'UPI', 'REC-2025-119', 'Term 1 Fee');
-    insertPayment.run(s4, 20000, '2025-06-02', 'Bank Transfer', 'REC-2025-074', 'Term 1 & 2 Fee');
-  }
-
-  const enquiryCount = db.prepare('SELECT COUNT(*) AS count FROM enquiries').get().count;
-  if (enquiryCount === 0) {
-    const insertEnquiry = db.prepare(
-      'INSERT INTO enquiries (parent_name, child_name, child_age, program, branch_name, reason, phone, email, message, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
-    );
-    insertEnquiry.run('Mitesh Panchal', 'Kavya Panchal', '2.5 Years', 'Play Group', 'Nikol', 'New Admission', '+91 98250 33445', 'mitesh@example.com', 'Interested in morning batch admission for Play Group.', 'New');
-    insertEnquiry.run('Sonal Bhatt', 'Riyan Bhatt', '4 Years', 'Junior KG', 'Motera', 'Fee Structure', '+91 98250 55667', 'sonal@example.com', 'Please share transport and annual fee details for Motera branch.', 'Contacted');
-  }
+  // Keep student, marks, fee_payments, attendance_logs, and enquiries clean for real school data only.
 
   const staffCount = db.prepare('SELECT COUNT(*) AS count FROM staff_users').get().count;
   if (staffCount === 0) {
@@ -323,19 +245,7 @@ function seedIfEmpty() {
     insertStaff.run('Ms. Riya Desai', 'Teacher', 'New Naroda', 'LB-TCH-109', '6139', '+91 98250 44001', 1, 1, 1, 1, 0, 'Mrs. Sarita Batham');
   }
 
-  const attCount = db.prepare('SELECT COUNT(*) AS count FROM attendance_logs').get().count;
-  if (attCount === 0) {
-    const allStudents = db.prepare('SELECT id, branch_name FROM students').all();
-    const insertAtt = db.prepare(
-      'INSERT OR IGNORE INTO attendance_logs (student_id, branch_name, attendance_date, status, marked_by) VALUES (?, ?, ?, ?, ?)'
-    );
-    const dates = ['2026-12-03', '2026-12-04', '2026-12-05'];
-    for (const s of allStudents) {
-      for (const d of dates) {
-        insertAtt.run(s.id, s.branch_name, d, 'Present', 'Center Head');
-      }
-    }
-  }
+  // Real attendance logs are created as teachers mark daily attendance.
 
   const galleryCount = db.prepare('SELECT COUNT(*) AS count FROM gallery_items').get().count;
   if (galleryCount === 0) {

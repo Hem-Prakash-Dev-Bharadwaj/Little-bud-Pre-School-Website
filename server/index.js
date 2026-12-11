@@ -3,6 +3,7 @@ const cors = require('cors');
 const path = require('node:path');
 const fs = require('node:fs');
 const crypto = require('node:crypto');
+const ExcelJS = require('exceljs');
 const db = require('./db');
 
 const app = express();
@@ -64,7 +65,7 @@ function generateUniqueStudentId() {
 
 function sanitizeStudentForPortal(student) {
   if (!student) return null;
-  const { admin_notes, ...publicProfile } = student;
+  const { admin_notes, fee_discount, ...publicProfile } = student;
   const marks = db.prepare('SELECT * FROM marks WHERE student_id = ? ORDER BY term, id').all(student.id);
   const fee_payments = db
     .prepare("SELECT id, amount, payment_date, payment_mode, receipt_no, remarks FROM fee_payments WHERE student_id = ? AND approval_status = 'Approved' ORDER BY payment_date DESC, id DESC")
@@ -221,6 +222,26 @@ app.get('/api/admin/dashboard', requireAuth, (req, res) => {
   }
   const totalPending = Math.max(0, totalFee - totalPaid);
 
+  const branchMap = new Map();
+  for (const s of students) {
+    const cur = branchMap.get(s.branch_name) || { count: 0, totalFee: 0, paidFee: 0, pendingFee: 0 };
+    const tFee = Number(s.total_fee || 0);
+    const pFee = Number(s.paid_fee || 0);
+    cur.count += 1;
+    cur.totalFee += tFee;
+    cur.paidFee += pFee;
+    cur.pendingFee += Math.max(0, tFee - pFee);
+    branchMap.set(s.branch_name, cur);
+  }
+  const targetBranches = isTrustee ? branches : branches.filter((b) => b.name === req.session.branch_name);
+  const branchCounts = targetBranches.map((b) => {
+    const stats = branchMap.get(b.name) || { count: 0, totalFee: 0, paidFee: 0, pendingFee: 0 };
+    return {
+      name: b.name,
+      ...stats
+    };
+  });
+
   res.json({
     summary: {
       totalStudents: students.length,
@@ -230,6 +251,7 @@ app.get('/api/admin/dashboard', requireAuth, (req, res) => {
       totalPending,
       newEnquiries: enquiries.filter((e) => e.status === 'New').length
     },
+    branchCounts,
     recentEnquiries: enquiries.slice(0, 5)
   });
 });
@@ -273,6 +295,7 @@ app.post('/api/admin/students', requireAuth, (req, res) => {
     attendance_pct = 95,
     total_fee = 25000,
     paid_fee = 0,
+    fee_discount = 0,
     teacher_remarks = '',
     admin_notes = ''
   } = req.body;
@@ -290,13 +313,13 @@ app.post('/api/admin/students', requireAuth, (req, res) => {
         INSERT INTO students (
           unique_id, name, dob, gender, class_name, branch_name, roll_no,
           parent_name, parent_phone, parent_email, address, blood_group,
-          attendance_pct, total_fee, paid_fee, teacher_remarks, admin_notes
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          attendance_pct, total_fee, paid_fee, fee_discount, teacher_remarks, admin_notes
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `)
       .run(
         finalId, name, dob, gender, class_name, assignedBranch, roll_no,
         parent_name, parent_phone, parent_email, address, blood_group,
-        Number(attendance_pct), Number(total_fee), Number(paid_fee), teacher_remarks, admin_notes
+        Number(attendance_pct), Number(total_fee), Number(paid_fee), Number(fee_discount), teacher_remarks, admin_notes
       );
 
     if (Number(paid_fee) > 0) {
@@ -324,7 +347,7 @@ app.put('/api/admin/students/:id', requireAuth, (req, res) => {
   const fields = [
     'name', 'dob', 'gender', 'class_name', 'branch_name', 'roll_no',
     'parent_name', 'parent_phone', 'parent_email', 'address', 'blood_group',
-    'attendance_pct', 'total_fee', 'teacher_remarks', 'admin_notes'
+    'attendance_pct', 'total_fee', 'fee_discount', 'teacher_remarks', 'admin_notes'
   ];
   const updated = { ...existing };
   for (const f of fields) {
@@ -338,12 +361,12 @@ app.put('/api/admin/students/:id', requireAuth, (req, res) => {
     UPDATE students SET
       name = ?, dob = ?, gender = ?, class_name = ?, branch_name = ?, roll_no = ?,
       parent_name = ?, parent_phone = ?, parent_email = ?, address = ?, blood_group = ?,
-      attendance_pct = ?, total_fee = ?, teacher_remarks = ?, admin_notes = ?
+      attendance_pct = ?, total_fee = ?, fee_discount = ?, teacher_remarks = ?, admin_notes = ?
     WHERE id = ?
   `).run(
     updated.name, updated.dob, updated.gender, updated.class_name, updated.branch_name, updated.roll_no,
     updated.parent_name, updated.parent_phone, updated.parent_email, updated.address, updated.blood_group,
-    Number(updated.attendance_pct), Number(updated.total_fee), updated.teacher_remarks, updated.admin_notes, id
+    Number(updated.attendance_pct), Number(updated.total_fee), Number(updated.fee_discount || 0), updated.teacher_remarks, updated.admin_notes, id
   );
 
   res.json({ message: 'Student updated successfully' });
@@ -420,6 +443,189 @@ app.post('/api/admin/attendance', requireAuth, (req, res) => {
   }
 
   res.json({ message: `Attendance saved for ${date}` });
+});
+
+app.get('/api/admin/attendance/export', requireAuth, async (req, res) => {
+  const month = req.query.month || new Date().toISOString().slice(0, 7); // YYYY-MM
+  const [yrStr, moStr] = month.split('-');
+  const year = Number(yrStr) || new Date().getFullYear();
+  const monthNum = Number(moStr) || new Date().getMonth() + 1;
+  const daysInMonth = new Date(year, monthNum, 0).getDate();
+
+  const isTrustee = req.session.role === 'trustee';
+  const branchFilter = isTrustee ? req.query.branch || 'ALL' : req.session.branch_name;
+  const classFilter = req.query.class_name || 'ALL';
+
+  let query = 'SELECT id, unique_id, name, class_name, branch_name FROM students WHERE 1=1';
+  const params = [];
+  if (branchFilter !== 'ALL') {
+    query += ' AND branch_name = ?';
+    params.push(branchFilter);
+  }
+  if (classFilter !== 'ALL') {
+    query += ' AND class_name = ?';
+    params.push(classFilter);
+  }
+  query += ' ORDER BY branch_name, class_name, name';
+  const students = db.prepare(query).all(...params);
+
+  const logs = db
+    .prepare('SELECT student_id, attendance_date, status FROM attendance_logs WHERE attendance_date LIKE ?')
+    .all(`${month}-%`);
+  const logMap = new Map();
+  for (const l of logs) {
+    logMap.set(`${l.student_id}_${l.attendance_date}`, l.status);
+  }
+
+  const workbook = new ExcelJS.Workbook();
+  const sheet = workbook.addWorksheet(`Attendance ${month}`, {
+    views: [{ state: 'frozen', xSplit: 5, ySplit: 3 }]
+  });
+
+  const totalCols = 5 + daysInMonth + 4;
+  const monthLabel = new Date(year, monthNum - 1, 1).toLocaleString('en-US', { month: 'long', year: 'numeric' });
+
+  // Row 1: Main Title Banner
+  sheet.mergeCells(1, 1, 1, totalCols);
+  const titleCell = sheet.getCell(1, 1);
+  titleCell.value = `LITTLE BUD PRE-SCHOOL — MONTHLY ATTENDANCE REGISTER (${monthLabel.toUpperCase()})`;
+  titleCell.font = { name: 'Calibri', size: 15, bold: true, color: { argb: 'FFFFFFFF' } };
+  titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1A237E' } };
+  titleCell.alignment = { vertical: 'middle', horizontal: 'center' };
+  sheet.getRow(1).height = 30;
+
+  // Row 2: Subtitle Banner
+  sheet.mergeCells(2, 1, 2, totalCols);
+  const subCell = sheet.getCell(2, 1);
+  subCell.value = `Branch: ${branchFilter === 'ALL' ? 'All Branches' : branchFilter}  |  Class: ${classFilter === 'ALL' ? 'All Classes' : classFilter}  |  Managed by Devendu-Narayan Trust (Reg. No. E/24227/Ahmedabad)`;
+  subCell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
+  subCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE91E63' } };
+  subCell.alignment = { vertical: 'middle', horizontal: 'center' };
+  sheet.getRow(2).height = 22;
+
+  // Row 3: Headers
+  const headers = ['Sr.', 'Unique ID', 'Student Name', 'Class', 'Branch'];
+  for (let d = 1; d <= daysInMonth; d++) {
+    headers.push(String(d).padStart(2, '0'));
+  }
+  headers.push('Present', 'Absent', 'Leave', 'Att. %');
+
+  const headerRow = sheet.getRow(3);
+  headerRow.height = 24;
+  headers.forEach((h, i) => {
+    const cell = headerRow.getCell(i + 1);
+    cell.value = h;
+    cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF1A237E' } };
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFB300' } };
+    cell.alignment = { vertical: 'middle', horizontal: 'center' };
+    cell.border = {
+      top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+      bottom: { style: 'medium', color: { argb: 'FF1A237E' } },
+      left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+      right: { style: 'thin', color: { argb: 'FFCBD5E1' } }
+    };
+  });
+
+  // Column widths
+  sheet.getColumn(1).width = 5;
+  sheet.getColumn(2).width = 16;
+  sheet.getColumn(3).width = 22;
+  sheet.getColumn(4).width = 12;
+  sheet.getColumn(5).width = 22;
+  for (let d = 1; d <= daysInMonth; d++) sheet.getColumn(5 + d).width = 4.2;
+  sheet.getColumn(5 + daysInMonth + 1).width = 9;
+  sheet.getColumn(5 + daysInMonth + 2).width = 9;
+  sheet.getColumn(5 + daysInMonth + 3).width = 8;
+  sheet.getColumn(5 + daysInMonth + 4).width = 9;
+
+  // Data Rows
+  students.forEach((s, idx) => {
+    const rowNum = 4 + idx;
+    const row = sheet.getRow(rowNum);
+    row.height = 20;
+    const rowBg = idx % 2 === 0 ? 'FFFFFBF2' : 'FFFFFFFF';
+
+    const baseVals = [idx + 1, s.unique_id, s.name, s.class_name, s.branch_name];
+    baseVals.forEach((val, i) => {
+      const c = row.getCell(i + 1);
+      c.value = val;
+      c.font = { name: 'Calibri', size: 10, bold: i === 1 || i === 2, color: { argb: 'FF1E293B' } };
+      c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: rowBg } };
+      c.alignment = { vertical: 'middle', horizontal: i === 2 || i === 4 ? 'left' : 'center' };
+      c.border = {
+        top: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+        bottom: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+        left: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+        right: { style: 'thin', color: { argb: 'FFE2E8F0' } }
+      };
+    });
+
+    let pCount = 0;
+    let aCount = 0;
+    let lCount = 0;
+
+    for (let d = 1; d <= daysInMonth; d++) {
+      const dateStr = `${month}-${String(d).padStart(2, '0')}`;
+      const st = logMap.get(`${s.id}_${dateStr}`);
+      const c = row.getCell(5 + d);
+      c.alignment = { vertical: 'middle', horizontal: 'center' };
+      c.border = {
+        top: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+        bottom: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+        left: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+        right: { style: 'thin', color: { argb: 'FFE2E8F0' } }
+      };
+
+      if (st === 'Present') {
+        pCount++;
+        c.value = 'P';
+        c.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF166534' } };
+        c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDCFCE7' } };
+      } else if (st === 'Absent') {
+        aCount++;
+        c.value = 'A';
+        c.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF991B1B' } };
+        c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEE2E2' } };
+      } else if (st === 'Leave') {
+        lCount++;
+        c.value = 'L';
+        c.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF92400E' } };
+        c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEF3C7' } };
+      } else {
+        c.value = '-';
+        c.font = { name: 'Calibri', size: 10, color: { argb: 'FF94A3B8' } };
+        c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: rowBg } };
+      }
+    }
+
+    const totalMarked = pCount + aCount + lCount;
+    const pct = totalMarked > 0 ? Math.round((pCount / totalMarked) * 100) : 0;
+
+    const summaryCells = [
+      { val: pCount, bg: 'FFDCFCE7', fg: 'FF166534' },
+      { val: aCount, bg: 'FFFEE2E2', fg: 'FF991B1B' },
+      { val: lCount, bg: 'FFFEF3C7', fg: 'FF92400E' },
+      { val: `${pct}%`, bg: 'FFE0F2FE', fg: 'FF0369A1' }
+    ];
+    summaryCells.forEach((sc, i) => {
+      const c = row.getCell(5 + daysInMonth + i + 1);
+      c.value = sc.val;
+      c.font = { name: 'Calibri', size: 10, bold: true, color: { argb: sc.fg } };
+      c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: sc.bg } };
+      c.alignment = { vertical: 'middle', horizontal: 'center' };
+      c.border = {
+        top: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+        bottom: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+        left: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+        right: { style: 'thin', color: { argb: 'FFE2E8F0' } }
+      };
+    });
+  });
+
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.setHeader('Content-Disposition', `attachment; filename="LittleBud_Attendance_${month}.xlsx"`);
+  await workbook.xlsx.write(res);
+  res.end();
 });
 
 // ==================== ADMIN MARKS ====================

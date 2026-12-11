@@ -18,8 +18,11 @@ import {
   KeyRound,
   UserCheck,
   UserX,
-  Camera
+  Camera,
+  FileText,
+  Download
 } from 'lucide-react';
+import CertificatesCenter from './CertificatesCenter';
 
 const CLASSES = ['Play Group', 'Nursery', 'Junior KG', 'Senior KG'];
 
@@ -64,6 +67,7 @@ export default function AdminDashboard({ branches = [], siteInfo, onSiteDataChan
 
   // Attendance state
   const [attDate, setAttDate] = useState(new Date().toISOString().slice(0, 10));
+  const [attMonth, setAttMonth] = useState(new Date().toISOString().slice(0, 7));
   const [attBranch, setAttBranch] = useState('ALL');
   const [attClass, setAttClass] = useState('ALL');
   const [attRows, setAttRows] = useState([]);
@@ -94,6 +98,7 @@ export default function AdminDashboard({ branches = [], siteInfo, onSiteDataChan
     attendance_pct: 95,
     total_fee: 24000,
     paid_fee: 0,
+    fee_discount: 0,
     teacher_remarks: '',
     admin_notes: ''
   });
@@ -294,6 +299,7 @@ export default function AdminDashboard({ branches = [], siteInfo, onSiteDataChan
       attendance_pct: 95,
       total_fee: 24000,
       paid_fee: 0,
+      fee_discount: 0,
       teacher_remarks: '',
       admin_notes: ''
     });
@@ -323,8 +329,16 @@ export default function AdminDashboard({ branches = [], siteInfo, onSiteDataChan
       method: 'PUT',
       headers: { 'Content-Type': 'application/json', 'x-admin-token': token },
       body: JSON.stringify({
+        name: selectedStudent.name,
+        dob: selectedStudent.dob,
+        roll_no: selectedStudent.roll_no,
+        parent_name: selectedStudent.parent_name,
+        parent_phone: selectedStudent.parent_phone,
+        gender: selectedStudent.gender,
+        address: selectedStudent.address,
         attendance_pct: selectedStudent.attendance_pct,
         total_fee: selectedStudent.total_fee,
+        fee_discount: selectedStudent.fee_discount || 0,
         teacher_remarks: selectedStudent.teacher_remarks,
         admin_notes: selectedStudent.admin_notes,
         class_name: selectedStudent.class_name,
@@ -444,11 +458,33 @@ export default function AdminDashboard({ branches = [], siteInfo, onSiteDataChan
     });
     const data = await res.json();
     if (res.ok) {
-      notify(`Attendance saved for ${attDate}! Updated on Student Portal.`);
+      notify(`Attendance saved/updated for ${attDate}! Updated on Student Portal.`);
       fetchAdminData();
       fetchAttendance();
     } else {
       alert(data.error || 'Error saving attendance');
+    }
+  };
+
+  const handleDownloadAttendanceExcel = async () => {
+    try {
+      const res = await fetch(
+        `/api/admin/attendance/export?month=${encodeURIComponent(attMonth)}&branch=${encodeURIComponent(attBranch)}&class_name=${encodeURIComponent(attClass)}`,
+        { headers: { 'x-admin-token': token } }
+      );
+      if (!res.ok) throw new Error('Could not export Excel');
+      const blob = await res.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `LittleBud_Attendance_${attMonth}.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(url);
+      notify(`Downloaded colorful Excel for ${attMonth}!`);
+    } catch (err) {
+      alert(err.message);
     }
   };
 
@@ -768,6 +804,7 @@ export default function AdminDashboard({ branches = [], siteInfo, onSiteDataChan
       show: true
     },
     { id: 'gallery', label: 'Photo Gallery Upload', icon: Camera, show: true },
+    { id: 'certificates', label: 'Certificates & Letterhead', icon: FileText, show: isTrustee || isCenterHead },
     { id: 'staff', label: 'Branch Admin & Staff Auth', icon: KeyRound, show: isTrustee || isCenterHead },
     { id: 'leadership', label: 'Trustees & Mgmt', icon: Award, show: isTrustee },
     { id: 'enquiries', label: `Enquiries (${enquiries.length})`, icon: Mail, show: true },
@@ -775,7 +812,7 @@ export default function AdminDashboard({ branches = [], siteInfo, onSiteDataChan
   ].filter((t) => t.show);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 py-10 space-y-8">
+    <div className="max-w-7xl mx-auto px-4 py-10 space-y-8 print-container">
       {toast && (
         <div className="fixed bottom-6 right-6 z-50 px-5 py-3 rounded-2xl bg-[#1A237E] text-white font-bold shadow-2xl flex items-center gap-2 border-2 border-[#FFB300]">
           <CheckCircle2 className="w-5 h-5 text-[#FFD54F]" />
@@ -784,7 +821,7 @@ export default function AdminDashboard({ branches = [], siteInfo, onSiteDataChan
       )}
 
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4 no-print">
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="px-3 py-1 rounded-full bg-pink-100 text-[#E91E63] text-xs font-extrabold uppercase">
@@ -808,7 +845,7 @@ export default function AdminDashboard({ branches = [], siteInfo, onSiteDataChan
       </div>
 
       {/* Summary KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4 no-print">
         <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
           <div className="text-xs font-bold text-slate-500">{isTrustee ? 'Total Students' : 'Branch Students'}</div>
           <div className="font-display text-3xl font-bold text-[#1A237E] mt-1">{summary.totalStudents}</div>
@@ -837,8 +874,90 @@ export default function AdminDashboard({ branches = [], siteInfo, onSiteDataChan
         </div>
       </div>
 
+      {/* Branch-wise Registered Students & Fee Summary (Visible to Trustee & Teachers/Center Heads) */}
+      {dashboard?.branchCounts?.length > 0 && (
+        <div className="bg-white rounded-3xl p-5 shadow-sm border border-amber-200 space-y-3 no-print overflow-x-auto">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="font-display text-lg font-bold text-[#1A237E]">
+                {isTrustee ? 'Branch-wise Registration & Fee Summary' : `${session?.branch_name} Branch — Registration & Fee Summary`}
+              </h3>
+              <p className="text-[11px] text-slate-500 font-semibold">
+                {isTrustee
+                  ? 'Click any branch row to filter its registered students below.'
+                  : 'Live count of registered students, collected fees, and pending fees in your branch.'}
+              </p>
+            </div>
+            {isTrustee && branchFilter !== 'ALL' && (
+              <button
+                type="button"
+                onClick={() => setBranchFilter('ALL')}
+                className="px-3 py-1 rounded-xl bg-pink-50 text-[#E91E63] text-xs font-bold border border-pink-200 cursor-pointer"
+              >
+                Show All Branches
+              </button>
+            )}
+          </div>
+
+          <table className="w-full text-xs sm:text-sm text-left">
+            <thead>
+              <tr className="border-b-2 border-amber-200 text-xs text-slate-500 bg-[#FFFBF2]">
+                <th className="py-2 px-3">Branch Name</th>
+                <th className="py-2 px-3 text-center">Registered Students</th>
+                <th className="py-2 px-3 text-right">Total Fee</th>
+                <th className="py-2 px-3 text-right">Fees Collected</th>
+                <th className="py-2 px-3 text-right">Pending Fee</th>
+              </tr>
+            </thead>
+            <tbody>
+              {dashboard.branchCounts.map((bc) => (
+                <tr
+                  key={bc.name}
+                  onClick={() => {
+                    if (isTrustee) {
+                      setBranchFilter(bc.name);
+                      setSubTab('students');
+                    }
+                  }}
+                  className={`border-b border-slate-100 transition-colors ${
+                    isTrustee ? 'cursor-pointer hover:bg-amber-50/70' : ''
+                  } ${branchFilter === bc.name ? 'bg-amber-50 font-bold' : ''}`}
+                >
+                  <td className="py-2.5 px-3 font-bold text-[#1A237E]">{bc.name}</td>
+                  <td className="py-2.5 px-3 text-center">
+                    <span className="px-2.5 py-0.5 rounded-full bg-indigo-50 text-[#1A237E] font-extrabold">
+                      {bc.count}
+                    </span>
+                  </td>
+                  <td className="py-2.5 px-3 text-right font-bold text-slate-700">
+                    ₹{Number(bc.totalFee || 0).toLocaleString('en-IN')}
+                  </td>
+                  <td className="py-2.5 px-3 text-right font-extrabold text-[#2E7D32]">
+                    ₹{Number(bc.paidFee || 0).toLocaleString('en-IN')}
+                  </td>
+                  <td className="py-2.5 px-3 text-right font-extrabold text-[#F57C00]">
+                    ₹{Number(bc.pendingFee || 0).toLocaleString('en-IN')}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+            {isTrustee && (
+              <tfoot>
+                <tr className="bg-[#1A237E] text-white font-extrabold">
+                  <td className="py-2.5 px-3 rounded-l-xl">GRAND TOTAL ({dashboard.branchCounts.length} Branches)</td>
+                  <td className="py-2.5 px-3 text-center">{summary.totalStudents}</td>
+                  <td className="py-2.5 px-3 text-right">₹{Number(summary.totalFee || 0).toLocaleString('en-IN')}</td>
+                  <td className="py-2.5 px-3 text-right text-[#A5D6A7]">₹{Number(summary.totalPaid || 0).toLocaleString('en-IN')}</td>
+                  <td className="py-2.5 px-3 text-right text-[#FFD54F] rounded-r-xl">₹{Number(summary.totalPending || 0).toLocaleString('en-IN')}</td>
+                </tr>
+              </tfoot>
+            )}
+          </table>
+        </div>
+      )}
+
       {/* Admin Sub-Tabs */}
-      <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
+      <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3 no-print">
         {tabs.map((t) => {
           const Icon = t.icon;
           const active = subTab === t.id;
@@ -1027,6 +1146,17 @@ export default function AdminDashboard({ branches = [], siteInfo, onSiteDataChan
               </div>
 
               <div>
+                <label className="block text-xs font-bold text-slate-600 mb-1">Gender *</label>
+                <select
+                  value={newStudent.gender}
+                  onChange={(e) => setNewStudent({ ...newStudent, gender: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-semibold bg-white"
+                >
+                  <option value="Male">Male</option>
+                  <option value="Female">Female</option>
+                </select>
+              </div>
+              <div>
                 <label className="block text-xs font-bold text-slate-600 mb-1">Parent Name *</label>
                 <input
                   type="text"
@@ -1056,11 +1186,35 @@ export default function AdminDashboard({ branches = [], siteInfo, onSiteDataChan
                 />
               </div>
               <div>
+                <label className="block text-xs font-bold text-[#7B1FA2] mb-1">
+                  Fee Discount (₹) (Internal Only)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  value={newStudent.fee_discount}
+                  onChange={(e) => setNewStudent({ ...newStudent, fee_discount: e.target.value })}
+                  placeholder="Hidden from Parents"
+                  className="w-full px-3 py-2 rounded-xl border border-purple-200 text-sm font-semibold"
+                />
+              </div>
+              <div>
                 <label className="block text-xs font-bold text-slate-600 mb-1">Initial Paid Fee (₹)</label>
                 <input
                   type="number"
                   value={newStudent.paid_fee}
                   onChange={(e) => setNewStudent({ ...newStudent, paid_fee: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-semibold"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-bold text-slate-600 mb-1">Full Address *</label>
+                <input
+                  type="text"
+                  required
+                  value={newStudent.address}
+                  onChange={(e) => setNewStudent({ ...newStudent, address: e.target.value })}
+                  placeholder="House/Flat No, Society, Area, Ahmedabad"
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-semibold"
                 />
               </div>
@@ -1183,8 +1337,69 @@ export default function AdminDashboard({ branches = [], siteInfo, onSiteDataChan
                   </div>
 
                   <form onSubmit={handleSaveStudentNotes} className="space-y-3 bg-slate-50 p-4 rounded-2xl">
-                    <div className="text-xs font-extrabold uppercase text-[#1A237E]">Profile &amp; Remarks</div>
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="text-xs font-extrabold uppercase text-[#1A237E]">Edit Student Profile, Address &amp; Fees</div>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                      <div className="sm:col-span-2">
+                        <label className="block text-[11px] font-bold text-slate-500">Student Name</label>
+                        <input
+                          type="text"
+                          value={selectedStudent.name || ''}
+                          onChange={(e) => setSelectedStudent({ ...selectedStudent, name: e.target.value })}
+                          className="w-full px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-sm font-bold"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-500">Class</label>
+                        <select
+                          value={selectedStudent.class_name || 'Play Group'}
+                          onChange={(e) => setSelectedStudent({ ...selectedStudent, class_name: e.target.value })}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-sm font-bold"
+                        >
+                          {CLASSES.map((c) => (
+                            <option key={c} value={c}>{c}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-500">Date of Birth</label>
+                        <input
+                          type="date"
+                          value={selectedStudent.dob || ''}
+                          onChange={(e) => setSelectedStudent({ ...selectedStudent, dob: e.target.value })}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-sm font-semibold"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-500">Parent Name</label>
+                        <input
+                          type="text"
+                          value={selectedStudent.parent_name || ''}
+                          onChange={(e) => setSelectedStudent({ ...selectedStudent, parent_name: e.target.value })}
+                          className="w-full px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-sm font-semibold"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-500">Parent Phone</label>
+                        <input
+                          type="tel"
+                          value={selectedStudent.parent_phone || ''}
+                          onChange={(e) => setSelectedStudent({ ...selectedStudent, parent_phone: e.target.value })}
+                          className="w-full px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-sm font-semibold"
+                        />
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-500">Gender</label>
+                        <select
+                          value={selectedStudent.gender || 'Male'}
+                          onChange={(e) => setSelectedStudent({ ...selectedStudent, gender: e.target.value })}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-sm font-bold"
+                        >
+                          <option value="Male">Male</option>
+                          <option value="Female">Female</option>
+                        </select>
+                      </div>
                       <div>
                         <label className="block text-[11px] font-bold text-slate-500">Attendance %</label>
                         <input
@@ -1196,7 +1411,7 @@ export default function AdminDashboard({ branches = [], siteInfo, onSiteDataChan
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-500">Total Annual Fee (₹)</label>
+                        <label className="block text-[11px] font-bold text-slate-500">Total Fee (₹)</label>
                         <input
                           type="number"
                           value={selectedStudent.total_fee}
@@ -1204,6 +1419,34 @@ export default function AdminDashboard({ branches = [], siteInfo, onSiteDataChan
                           className="w-full px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-sm font-bold"
                         />
                       </div>
+                      <div>
+                        <label className="block text-[11px] font-bold text-[#7B1FA2]">Discount (₹) (Internal)</label>
+                        <input
+                          type="number"
+                          min="0"
+                          value={selectedStudent.fee_discount || 0}
+                          onChange={(e) => setSelectedStudent({ ...selectedStudent, fee_discount: e.target.value })}
+                          className="w-full px-3 py-1.5 rounded-lg border border-purple-200 bg-white text-sm font-bold"
+                        />
+                      </div>
+                    </div>
+                    {Number(selectedStudent.fee_discount || 0) > 0 && (
+                      <div className="text-xs font-bold text-[#7B1FA2] bg-purple-50 border border-purple-200 rounded-xl px-3 py-2">
+                        Internal Net Fee (After ₹{Number(selectedStudent.fee_discount).toLocaleString('en-IN')} Discount):{' '}
+                        <strong>
+                          ₹{Math.max(0, Number(selectedStudent.total_fee) - Number(selectedStudent.fee_discount)).toLocaleString('en-IN')}
+                        </strong>{' '}
+                        (Parents only see Total Fee ₹{Number(selectedStudent.total_fee).toLocaleString('en-IN')})
+                      </div>
+                    )}
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-500">Full Address</label>
+                      <input
+                        type="text"
+                        value={selectedStudent.address || ''}
+                        onChange={(e) => setSelectedStudent({ ...selectedStudent, address: e.target.value })}
+                        className="w-full px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-sm font-semibold"
+                      />
                     </div>
                     <div>
                       <label className="block text-[11px] font-bold text-slate-500">Teacher Remarks (Shown to Student)</label>
@@ -1395,7 +1638,7 @@ export default function AdminDashboard({ branches = [], siteInfo, onSiteDataChan
             <div>
               <h3 className="font-display text-2xl font-bold text-[#1A237E]">Daily Student Attendance</h3>
               <p className="text-xs text-slate-500 font-semibold">
-                Select All Present / Absent or untick individual absent students, then click Save Attendance.
+                Pick any date to mark or edit past attendance, or export a colorful Month-wise Excel sheet.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2.5">
@@ -1404,6 +1647,7 @@ export default function AdminDashboard({ branches = [], siteInfo, onSiteDataChan
                 value={attDate}
                 onChange={(e) => setAttDate(e.target.value)}
                 className="px-3 py-2 rounded-xl border border-slate-200 text-sm font-bold"
+                title="Select Date to Mark or Edit"
               />
               <select
                 value={attClass}
@@ -1445,7 +1689,40 @@ export default function AdminDashboard({ branches = [], siteInfo, onSiteDataChan
                 onClick={handleSaveAttendance}
                 className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#2E7D32] to-[#0288D1] text-white font-bold text-sm shadow cursor-pointer"
               >
-                Save Attendance
+                Save / Update Attendance
+              </button>
+            </div>
+          </div>
+
+          {/* Month-wise Colorful Excel Export & Live Day Stats */}
+          <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-[#FFFBF2] border border-amber-200">
+            <div className="flex flex-wrap items-center gap-2 text-xs font-extrabold">
+              <span className="px-3 py-1 rounded-full bg-green-100 text-[#2E7D32]">
+                Present: {attRows.filter((r) => r.status === 'Present').length}
+              </span>
+              <span className="px-3 py-1 rounded-full bg-red-100 text-red-700">
+                Absent: {attRows.filter((r) => r.status === 'Absent').length}
+              </span>
+              <span className="px-3 py-1 rounded-full bg-orange-100 text-[#F57C00]">
+                Leave: {attRows.filter((r) => r.status === 'Leave').length}
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-bold text-[#1A237E]">Month Export:</span>
+              <input
+                type="month"
+                value={attMonth}
+                onChange={(e) => setAttMonth(e.target.value)}
+                className="px-3 py-1.5 rounded-xl border border-amber-300 bg-white text-xs font-bold text-[#1A237E]"
+              />
+              <button
+                type="button"
+                onClick={handleDownloadAttendanceExcel}
+                className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#E91E63] to-[#F57C00] text-white font-bold text-xs shadow cursor-pointer hover:opacity-95"
+              >
+                <Download className="w-4 h-4" />
+                <span>Download Colorful Excel (.xlsx)</span>
               </button>
             </div>
           </div>
@@ -1458,62 +1735,87 @@ export default function AdminDashboard({ branches = [], siteInfo, onSiteDataChan
                   <th className="py-2 pr-3">Unique ID</th>
                   <th className="py-2 pr-3">Student Name</th>
                   <th className="py-2 pr-3">Class &amp; Branch</th>
+                  <th className="py-2 pr-3">Record Status</th>
                   <th className="py-2 pr-3">Overall %</th>
-                  <th className="py-2 text-right">Mark Status ({attDate})</th>
+                  <th className="py-2 text-right">Mark / Edit ({attDate})</th>
                 </tr>
               </thead>
               <tbody>
-                {attRows.map((r, idx) => (
-                  <tr key={r.id} className="border-b border-slate-100">
-                    <td className="py-3 pr-3">
-                      <input
-                        type="checkbox"
-                        checked={r.status === 'Present'}
-                        onChange={(e) => {
-                          const copy = [...attRows];
-                          copy[idx] = { ...copy[idx], status: e.target.checked ? 'Present' : 'Absent' };
-                          setAttRows(copy);
-                        }}
-                        className="w-4 h-4 accent-[#2E7D32] cursor-pointer"
-                        title="Tick for Present, Untick for Absent"
-                      />
-                    </td>
-                    <td className="py-3 pr-3 font-bold text-[#1A237E]">{r.unique_id}</td>
-                    <td className="py-3 pr-3 font-bold">{r.name}</td>
-                    <td className="py-3 pr-3 text-xs font-semibold text-slate-600">
-                      {r.class_name} • {r.branch_name}
-                    </td>
-                    <td className="py-3 pr-3 font-bold text-[#2E7D32]">{r.attendance_pct}%</td>
-                    <td className="py-3 text-right space-x-1.5">
-                      {['Present', 'Absent', 'Leave'].map((st) => (
-                        <button
-                          key={st}
-                          type="button"
-                          onClick={() => {
-                            const copy = [...attRows];
-                            copy[idx] = { ...copy[idx], status: st };
-                            setAttRows(copy);
-                          }}
-                          className={`px-3 py-1 rounded-lg text-xs font-bold cursor-pointer border ${
-                            r.status === st
-                              ? st === 'Present'
-                                ? 'bg-[#2E7D32] text-white border-[#2E7D32]'
-                                : st === 'Absent'
-                                ? 'bg-red-600 text-white border-red-600'
-                                : 'bg-[#F57C00] text-white border-[#F57C00]'
-                              : 'bg-white text-slate-600 border-slate-200'
-                          }`}
-                        >
-                          {st}
-                        </button>
-                      ))}
+                {attRows.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="py-8 text-center text-xs font-bold text-slate-500">
+                      No students found for this selection. Register students first to mark attendance.
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  attRows.map((r, idx) => (
+                    <tr key={r.id} className="border-b border-slate-100">
+                      <td className="py-3 pr-3">
+                        <input
+                          type="checkbox"
+                          checked={r.status === 'Present'}
+                          onChange={(e) => {
+                            const copy = [...attRows];
+                            copy[idx] = { ...copy[idx], status: e.target.checked ? 'Present' : 'Absent' };
+                            setAttRows(copy);
+                          }}
+                          className="w-4 h-4 accent-[#2E7D32] cursor-pointer"
+                          title="Tick for Present, Untick for Absent"
+                        />
+                      </td>
+                      <td className="py-3 pr-3 font-bold text-[#1A237E]">{r.unique_id}</td>
+                      <td className="py-3 pr-3 font-bold">{r.name}</td>
+                      <td className="py-3 pr-3 text-xs font-semibold text-slate-600">
+                        {r.class_name} • {r.branch_name}
+                      </td>
+                      <td className="py-3 pr-3">
+                        {r.marked_by ? (
+                          <span className="px-2 py-0.5 rounded-full bg-sky-50 text-[#0288D1] text-[10px] font-bold border border-sky-200">
+                            Saved ({r.marked_by})
+                          </span>
+                        ) : (
+                          <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 text-[10px] font-bold">
+                            Not Marked Yet
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-3 pr-3 font-bold text-[#2E7D32]">{r.attendance_pct}%</td>
+                      <td className="py-3 text-right space-x-1.5">
+                        {['Present', 'Absent', 'Leave'].map((st) => (
+                          <button
+                            key={st}
+                            type="button"
+                            onClick={() => {
+                              const copy = [...attRows];
+                              copy[idx] = { ...copy[idx], status: st };
+                              setAttRows(copy);
+                            }}
+                            className={`px-3 py-1 rounded-lg text-xs font-bold cursor-pointer border ${
+                              r.status === st
+                                ? st === 'Present'
+                                  ? 'bg-[#2E7D32] text-white border-[#2E7D32]'
+                                  : st === 'Absent'
+                                  ? 'bg-red-600 text-white border-red-600'
+                                  : 'bg-[#F57C00] text-white border-[#F57C00]'
+                                : 'bg-white text-slate-600 border-slate-200'
+                            }`}
+                          >
+                            {st}
+                          </button>
+                        ))}
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
         </div>
+      )}
+
+      {/* TAB: CERTIFICATES & OFFICIAL LETTERHEAD */}
+      {subTab === 'certificates' && (
+        <CertificatesCenter students={students} branches={branches} />
       )}
 
       {/* TAB: PHOTO GALLERY UPLOAD (TRUSTEE, CENTER HEAD & TEACHERS) */}

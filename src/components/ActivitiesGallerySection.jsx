@@ -213,7 +213,7 @@ export default function ActivitiesGallerySection({ branches = [] }) {
                   />
                   {/* Personalized Little Bud Logo Watermark Badge */}
                   <div className="absolute top-3 left-3 flex items-center gap-1.5 bg-white/95 backdrop-blur-sm px-2.5 py-1 rounded-full shadow border border-amber-200">
-                    <img src="/images/logo-tree.jpg" alt="LB" className="w-4 h-4 rounded-full object-cover" />
+                    <img src="/images/logo-tree.png" alt="LB" className="w-4 h-4 rounded-full object-contain" />
                     <span className="text-[10px] font-extrabold text-[#1A237E]">Little Bud</span>
                   </div>
                   <span className="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-[#E91E63] text-white text-[10px] font-extrabold shadow">
